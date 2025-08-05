@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet-control-geocoder.Geocoder.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet-control-geocoder.Geocoder.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/utah_1.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: '#ffff00',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: '#ffff00',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[36.26391884257287,-119.79039214361451],[42.65342129986197,-103.94016691993585]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // add class to format popup if it contains media
+		function addClassToPopupIfMedia(content, popup) {
+			var tempDiv = document.createElement('div');
+			tempDiv.innerHTML = content;
+			if (tempDiv.querySelector('td img')) {
+				popup._contentNode.classList.add('media');
+					// Delay to force the redraw
+					setTimeout(function() {
+						popup.update();
+					}, 10);
+			} else {
+				popup._contentNode.classList.remove('media');
+			}
+		}
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_googlesatellite_0');
+        map.getPane('pane_googlesatellite_0').style.zIndex = 400;
+        var layer_googlesatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_googlesatellite_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 18
+        });
+        layer_googlesatellite_0;
+        map.addLayer(layer_googlesatellite_0);
+        function pop_utah_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">OBJECTID</th>\
+                        <td class="visible-with-data" id="OBJECTID">' + (feature.properties['OBJECTID'] !== null ? autolinker.link(String(feature.properties['OBJECTID']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">CTY_NAME</th>\
+                        <td class="visible-with-data" id="CTY_NAME">' + (feature.properties['CTY_NAME'] !== null ? autolinker.link(String(feature.properties['CTY_NAME']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ST_ABBR</th>\
+                        <td class="visible-with-data" id="ST_ABBR">' + (feature.properties['ST_ABBR'] !== null ? autolinker.link(String(feature.properties['ST_ABBR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">ST_NAME</th>\
+                        <td class="visible-with-data" id="ST_NAME">' + (feature.properties['ST_NAME'] !== null ? autolinker.link(String(feature.properties['ST_NAME']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">CTY_FIPS</th>\
+                        <td class="visible-with-data" id="CTY_FIPS">' + (feature.properties['CTY_FIPS'] !== null ? autolinker.link(String(feature.properties['CTY_FIPS']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">POP2004</th>\
+                        <td class="visible-with-data" id="POP2004">' + (feature.properties['POP2004'] !== null ? autolinker.link(String(feature.properties['POP2004']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">REG_ABBR</th>\
+                        <td class="visible-with-data" id="REG_ABBR">' + (feature.properties['REG_ABBR'] !== null ? autolinker.link(String(feature.properties['REG_ABBR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">DEM_CAND</th>\
+                        <td class="visible-with-data" id="DEM_CAND">' + (feature.properties['DEM_CAND'] !== null ? autolinker.link(String(feature.properties['DEM_CAND']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">DEM_VOTES</th>\
+                        <td class="visible-with-data" id="DEM_VOTES">' + (feature.properties['DEM_VOTES'] !== null ? autolinker.link(String(feature.properties['DEM_VOTES']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">DEM_SHARE</th>\
+                        <td class="visible-with-data" id="DEM_SHARE">' + (feature.properties['DEM_SHARE'] !== null ? autolinker.link(String(feature.properties['DEM_SHARE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">REP_CAND</th>\
+                        <td class="visible-with-data" id="REP_CAND">' + (feature.properties['REP_CAND'] !== null ? autolinker.link(String(feature.properties['REP_CAND']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">REP_VOTES</th>\
+                        <td class="visible-with-data" id="REP_VOTES">' + (feature.properties['REP_VOTES'] !== null ? autolinker.link(String(feature.properties['REP_VOTES']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">REP_SHARE</th>\
+                        <td class="visible-with-data" id="REP_SHARE">' + (feature.properties['REP_SHARE'] !== null ? autolinker.link(String(feature.properties['REP_SHARE']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LEAD_CAND</th>\
+                        <td class="visible-with-data" id="LEAD_CAND">' + (feature.properties['LEAD_CAND'] !== null ? autolinker.link(String(feature.properties['LEAD_CAND']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">LEAD_SHAR</th>\
+                        <td class="visible-with-data" id="LEAD_SHAR">' + (feature.properties['LEAD_SHAR'] !== null ? autolinker.link(String(feature.properties['LEAD_SHAR']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">DEM_REP_D</th>\
+                        <td class="visible-with-data" id="DEM_REP_D">' + (feature.properties['DEM_REP_D'] !== null ? autolinker.link(String(feature.properties['DEM_REP_D']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Shape_Leng</th>\
+                        <td class="visible-with-data" id="Shape_Leng">' + (feature.properties['Shape_Leng'] !== null ? autolinker.link(String(feature.properties['Shape_Leng']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Shape_Area</th>\
+                        <td class="visible-with-data" id="Shape_Area">' + (feature.properties['Shape_Area'] !== null ? autolinker.link(String(feature.properties['Shape_Area']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_utah_1_0(feature) {
+            switch(String(feature.properties['CTY_NAME'])) {
+                case 'Beaver':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(204,45,45,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Box Elder':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(115,240,140,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Cache':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(189,208,111,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Carbon':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(220,19,99,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Daggett':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(179,74,205,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Davis':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(77,210,77,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Duchesne':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(94,68,201,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Emery':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,150,109,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Garfield':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(99,228,149,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Grand':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(92,225,169,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Iron':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(212,157,76,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Juab':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(232,55,91,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Kane':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(115,134,208,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Millard':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(159,216,121,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Morgan':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(49,193,225,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Piute':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(75,205,43,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Rich':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(67,203,174,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Salt Lake':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(133,208,20,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'San Juan':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(218,44,218,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sanpete':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(66,219,216,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Sevier':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(145,94,221,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Summit':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(204,166,16,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Tooele':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(231,231,83,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Uintah':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(32,32,216,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Utah':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(122,171,202,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Wasatch':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,47,153,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Washington':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(200,85,177,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Wayne':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(214,113,88,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'Weber':
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(149,71,202,1.0)',
+                interactive: true,
+            }
+                    break;
+                default:
+                    return {
+                pane: 'pane_utah_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(118,165,236,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_utah_1');
+        map.getPane('pane_utah_1').style.zIndex = 401;
+        map.getPane('pane_utah_1').style['mix-blend-mode'] = 'normal';
+        var layer_utah_1 = new L.geoJson(json_utah_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_utah_1',
+            layerName: 'layer_utah_1',
+            pane: 'pane_utah_1',
+            onEachFeature: pop_utah_1,
+            style: style_utah_1_0,
+        });
+        bounds_group.addLayer(layer_utah_1);
+        map.addLayer(layer_utah_1);
+        var osmGeocoder = new L.Control.Geocoder({
+            collapsed: true,
+            position: 'topleft',
+            text: 'Search',
+            title: 'Testing'
+        }).addTo(map);
+        document.getElementsByClassName('leaflet-control-geocoder-icon')[0]
+        .className += ' fa fa-search';
+        document.getElementsByClassName('leaflet-control-geocoder-icon')[0]
+        .title += 'Search for a place';
+        var overlaysTree = [
+            {label: 'utah<br /><table><tr><td style="text-align: center;"><img src="legend/utah_1_Beaver0.png" /></td><td>Beaver</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_BoxElder1.png" /></td><td>Box Elder</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Cache2.png" /></td><td>Cache</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Carbon3.png" /></td><td>Carbon</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Daggett4.png" /></td><td>Daggett</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Davis5.png" /></td><td>Davis</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Duchesne6.png" /></td><td>Duchesne</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Emery7.png" /></td><td>Emery</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Garfield8.png" /></td><td>Garfield</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Grand9.png" /></td><td>Grand</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Iron10.png" /></td><td>Iron</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Juab11.png" /></td><td>Juab</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Kane12.png" /></td><td>Kane</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Millard13.png" /></td><td>Millard</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Morgan14.png" /></td><td>Morgan</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Piute15.png" /></td><td>Piute</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Rich16.png" /></td><td>Rich</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_SaltLake17.png" /></td><td>Salt Lake</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_SanJuan18.png" /></td><td>San Juan</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Sanpete19.png" /></td><td>Sanpete</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Sevier20.png" /></td><td>Sevier</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Summit21.png" /></td><td>Summit</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Tooele22.png" /></td><td>Tooele</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Uintah23.png" /></td><td>Uintah</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Utah24.png" /></td><td>Utah</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Wasatch25.png" /></td><td>Wasatch</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Washington26.png" /></td><td>Washington</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Wayne27.png" /></td><td>Wayne</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_Weber28.png" /></td><td>Weber</td></tr><tr><td style="text-align: center;"><img src="legend/utah_1_29.png" /></td><td></td></tr></table>', layer: layer_utah_1},
+            {label: "google satellite", layer: layer_googlesatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: false, 
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }  
+        });       
+        setBounds();
+        map.addControl(new L.Control.Search({
+            layer: layer_utah_1,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'CTY_NAME'}));
+        document.getElementsByClassName('search-button')[0].className +=
+         ' fa fa-binoculars';
+        </script>
+    </body>
+</html>
